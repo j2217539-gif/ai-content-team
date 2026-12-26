@@ -3,7 +3,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const {role,brief,platform,style}=await request.json();
     if(!brief||typeof brief!=="string") return new Response(JSON.stringify({error:"Brief wajib diisi."}),{status:400,headers:{"Content-Type":"application/json"}});
-    const model=env.GEMINI_MODEL||"gemini-2.5-flash";
+    const model=env.GEMINI_MODEL||"gemini-3.5-flash-lite";
     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent?key="+env.GEMINI_API_KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"Bertindak sebagai anggota tim AI Content Team. Jawab dalam Bahasa Indonesia, praktis, terstruktur, dan jujur jika data aktual tidak tersedia.\nPeran: "+role+"\nPlatform: "+platform+"\nGaya: "+style+"\nBrief pengguna: "+brief}]}],generationConfig:{temperature:0.7,maxOutputTokens:4096}})});
     const data=await response.json();
     if(!response.ok) return new Response(JSON.stringify({error:data.error?.message||"API Gemini gagal"}),{status:502,headers:{"Content-Type":"application/json"}});

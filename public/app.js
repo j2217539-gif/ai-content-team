@@ -10,8 +10,8 @@ teamButton.addEventListener("click",async()=>{
     ["Manajer AI","Susun strategi dan brief tugas untuk tim."],
     ["Peneliti Tren","Usulkan angle, hook dan format menarik. Jangan mengklaim tren real-time yang tidak diverifikasi."],
     ["Peneliti Produk","Analisis relevansi topik/produk, nilai bagi penonton dan fakta yang perlu diverifikasi."],
-    ["Penulis Konten","Buat naskah, judul, hook, CTA, caption dan hashtag. Shorts target 30-50 detik."],
-    ["Kreator Konten","Buat storyboard adegan, visual, teks layar, voice-over dan arahan editing vertikal 9:16."],
+    ["Penulis Konten","Buat naskah narasi Shorts 30-50 detik yang akurat dan enak dibacakan. Tulis NARASI FINAL saja dalam 6-8 kalimat bernomor, tanpa analisis, judul, caption atau hashtag. Tiap kalimat satu beat visual; sinkron dan konkret, bahasa lisan Indonesia."],
+    ["Kreator Konten","Gunakan NARASI FINAL Penulis Konten sebagai sumber wajib. Buat storyboard 6-8 adegan sinkron: setiap adegan tulis NARASI (kutip kalimat persis), VISUAL (objek/lingkungan spesifik yang tampak), GERAK (objek/kamera: putar, maju, mundur, geser, naik, turun), SUBTITLE (kalimat singkat). Jangan mengganti topik, jangan membuat visual abstrak atau teks panjang. Output hanya adegan berurutan untuk video vertikal 9:16."],
     ["Marketing AI","Susun paket publikasi dan promosi realistis, tanpa janji viral."]
   ];
   teamButton.disabled=true;btn.disabled=true;copy.disabled=true;

@@ -65,15 +65,15 @@ makeVideo.addEventListener("click",async()=>{
   makeVideo.disabled=true;status.textContent="Membuat video… jangan tutup halaman.";
   recorder.start();
   const draw=(text,sceneIndex,progress)=>{
-    if(sceneImgs[sceneIndex]&&sceneImgs[sceneIndex].complete&&sceneImgs[sceneIndex].naturalWidth){const im=sceneImgs[sceneIndex];const scale=Math.max(720/im.width,1280/im.height),w=im.width*scale,h=im.height*scale;ctx.drawImage(im,(720-w)/2,(1280-h)/2,w,h);ctx.fillStyle="#00000066";ctx.fillRect(0,0,720,1280);}else{const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,"#111a3d");grad.addColorStop(1,"#38256d");ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280);}
-    ctx.fillStyle="#7cdeff";ctx.font="bold 25px sans-serif";ctx.fillText("AI CONTENT TEAM",48,85);
+    if(sceneImgs[sceneIndex]&&sceneImgs[sceneIndex].complete&&sceneImgs[sceneIndex].naturalWidth){const im=sceneImgs[sceneIndex];const scale=Math.max(720/im.width,1280/im.height)*(1+progress*0.08),w=im.width*scale,h=im.height*scale;ctx.drawImage(im,(720-w)/2,(1280-h)/2,w,h);}else{const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,"#111a3d");grad.addColorStop(1,"#38256d");ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280);}
+    if(!(sceneImgs[sceneIndex]&&sceneImgs[sceneIndex].complete&&sceneImgs[sceneIndex].naturalWidth)){ctx.fillStyle="#7cdeff";ctx.font="bold 25px sans-serif";ctx.fillText("AI CONTENT TEAM",48,85);
     ctx.fillStyle="#ffffff";ctx.font="bold 46px sans-serif";
     const words=text.split(/\s+/),lines=[];let line="";
     for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>610&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);
     const max=12;const shown=lines.slice(0,max);let y=640-(shown.length*60)/2;
     shown.forEach((ln,i)=>{ctx.fillText(ln,55,y+i*65);});
     ctx.fillStyle="#aebdff";ctx.font="24px sans-serif";ctx.fillText("ADEGAN "+(sceneIndex+1)+" / "+scenes.length,50,1190);
-    ctx.fillStyle="#ffffff33";ctx.fillRect(50,1220,620,8);ctx.fillStyle="#7cdeff";ctx.fillRect(50,1220,620*progress,8);
+    ctx.fillStyle="#ffffff33";ctx.fillRect(50,1220,620,8);ctx.fillStyle="#7cdeff";ctx.fillRect(50,1220,620*progress,8);}
   };
   try{for(let i=0;i<scenes.length;i++){const duration=2500;const frames=60;for(let f=0;f<frames;f++){draw(scenes[i],i,f/frames);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){recorder.stop();status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
 });

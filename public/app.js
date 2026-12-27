@@ -46,6 +46,9 @@ copy.addEventListener("click",()=>setTimeout(setReady,50));
 saveBtn.addEventListener("click",()=>{const brief=document.querySelector("#brief").value.trim();if(!out.textContent.trim())return;const items=getSaved();items.unshift({title:brief.slice(0,70)||"Konten AI",brief,result:out.textContent,date:new Date().toLocaleString("id-ID")});localStorage.setItem("aicontent_saved",JSON.stringify(items.slice(0,50)));renderSaved();saveBtn.textContent="Tersimpan ✓";setTimeout(()=>saveBtn.textContent="💾 Simpan proyek",1400);});
 downloadBtn.addEventListener("click",()=>{const blob=new Blob([out.textContent],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-content-team-hasil.txt";a.click();URL.revokeObjectURL(url);});
 const observer=new MutationObserver(setReady);observer.observe(out,{childList:true,characterData:true,subtree:true});renderSaved();
+let uploadedSceneImages=[];
+const sceneUpload=document.querySelector('#scene-upload');
+sceneUpload?.addEventListener('change',()=>{uploadedSceneImages=[];const files=Array.from(sceneUpload.files||[]).slice(0,4);if(!files.length){document.querySelector('#image-status').textContent='Belum ada gambar dipilih.';return;}let loaded=0;files.forEach(file=>{const reader=new FileReader();reader.onload=()=>{uploadedSceneImages.push(reader.result);loaded++;if(loaded===files.length)document.querySelector('#image-status').textContent='Berhasil memuat '+uploadedSceneImages.length+' gambar lokal. Gambar akan dipakai sebagai latar video.';};reader.onerror=()=>document.querySelector('#image-status').textContent='Gagal membaca gambar. Coba pilih file JPG atau PNG.';reader.readAsDataURL(file);});});
 // Video teks sederhana dibuat di browser dengan Canvas + MediaRecorder.
 const makeVideo=document.querySelector("#make-video");
 makeVideo.addEventListener("click",async()=>{
@@ -78,25 +81,4 @@ makeVideo.addEventListener("click",async()=>{
   try{for(let i=0;i<scenes.length;i++){const duration=2500;const frames=60;for(let f=0;f<frames;f++){draw(scenes[i],i,f/frames);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){recorder.stop();status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
 });
 
-const makeImages=document.querySelector("#make-images"),imageStatus=document.querySelector("#image-status"),imageGallery=document.querySelector("#image-gallery");
-let generatedSceneImages=[];
-makeImages.addEventListener("click",async()=>{
- const source=out.textContent.trim();
- const brief=document.querySelector("#brief").value.trim();
- if(!source||source.startsWith("Hasil AI akan tampil")){imageStatus.textContent="Jalankan tim AI 6 tahap terlebih dahulu.";return;}
- const sceneTexts=source.split(/\n+/).filter(line=>line.trim().length>45).slice(-4);
- const prompts=sceneTexts.length?sceneTexts:[brief];
- makeImages.disabled=true;imageGallery.innerHTML="";generatedSceneImages=[];imageStatus.textContent="Membuat gambar AI 1 dari "+Math.min(4,prompts.length)+"…";
- try{
-  for(let i=0;i<Math.min(4,prompts.length);i++){
-   imageStatus.textContent="Membuat gambar AI "+(i+1)+" dari "+Math.min(4,prompts.length)+"…";
-   const response=await fetch("/api/image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:"Video brief: "+brief+". Visual scene based on this part of the AI team result: "+prompts[i]})});
-   const data=await response.json();if(!response.ok)throw Error(data.error||"Gagal membuat gambar");
-   generatedSceneImages.push(data.image);
-   const img=document.createElement("img");img.src=data.image;img.alt="Gambar AI adegan "+(i+1);img.style.cssText="width:100%;max-width:220px;border-radius:12px;aspect-ratio:9/16;object-fit:cover";
-   imageGallery.append(img);
-  }
-  imageStatus.textContent="Selesai membuat "+generatedSceneImages.length+" gambar. Gambar akan digunakan sebagai latar video saat tombol video ditekan.";
- }catch(e){imageStatus.textContent="Gagal membuat gambar: "+e.message+" . Jika model tidak tersedia atau kuota habis, cek akses dan billing Gemini API.";}
- finally{makeImages.disabled=false;}
-});
+// Gambar AI berbayar dinonaktifkan karena kuota Gemini image gratis tidak tersedia. Gunakan gambar galeri tanpa API.

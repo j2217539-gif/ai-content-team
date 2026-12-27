@@ -75,3 +75,26 @@ makeVideo.addEventListener("click",async()=>{
   };
   try{for(let i=0;i<scenes.length;i++){const duration=2500;const frames=60;for(let f=0;f<frames;f++){draw(scenes[i],i,f/frames);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){recorder.stop();status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
 });
+
+const makeImages=document.querySelector("#make-images"),imageStatus=document.querySelector("#image-status"),imageGallery=document.querySelector("#image-gallery");
+let generatedSceneImages=[];
+makeImages.addEventListener("click",async()=>{
+ const source=out.textContent.trim();
+ const brief=document.querySelector("#brief").value.trim();
+ if(!source||source.startsWith("Hasil AI akan tampil")){imageStatus.textContent="Jalankan tim AI 6 tahap terlebih dahulu.";return;}
+ const sceneTexts=source.split(/\n+/).filter(line=>line.trim().length>45).slice(-4);
+ const prompts=sceneTexts.length?sceneTexts:[brief];
+ makeImages.disabled=true;imageGallery.innerHTML="";generatedSceneImages=[];imageStatus.textContent="Membuat gambar AI 1 dari "+Math.min(4,prompts.length)+"…";
+ try{
+  for(let i=0;i<Math.min(4,prompts.length);i++){
+   imageStatus.textContent="Membuat gambar AI "+(i+1)+" dari "+Math.min(4,prompts.length)+"…";
+   const response=await fetch("/api/image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:"Video brief: "+brief+". Visual scene based on this part of the AI team result: "+prompts[i]})});
+   const data=await response.json();if(!response.ok)throw Error(data.error||"Gagal membuat gambar");
+   generatedSceneImages.push(data.image);
+   const img=document.createElement("img");img.src=data.image;img.alt="Gambar AI adegan "+(i+1);img.style.cssText="width:100%;max-width:220px;border-radius:12px;aspect-ratio:9/16;object-fit:cover";
+   imageGallery.append(img);
+  }
+  imageStatus.textContent="Selesai membuat "+generatedSceneImages.length+" gambar. Gambar akan digunakan sebagai latar video saat tombol video ditekan.";
+ }catch(e){imageStatus.textContent="Gagal membuat gambar: "+e.message+" . Jika model tidak tersedia atau kuota habis, cek akses dan billing Gemini API.";}
+ finally{makeImages.disabled=false;}
+});

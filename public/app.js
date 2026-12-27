@@ -45,3 +45,33 @@ copy.addEventListener("click",()=>setTimeout(setReady,50));
 saveBtn.addEventListener("click",()=>{const brief=document.querySelector("#brief").value.trim();if(!out.textContent.trim())return;const items=getSaved();items.unshift({title:brief.slice(0,70)||"Konten AI",brief,result:out.textContent,date:new Date().toLocaleString("id-ID")});localStorage.setItem("aicontent_saved",JSON.stringify(items.slice(0,50)));renderSaved();saveBtn.textContent="Tersimpan ✓";setTimeout(()=>saveBtn.textContent="💾 Simpan proyek",1400);});
 downloadBtn.addEventListener("click",()=>{const blob=new Blob([out.textContent],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-content-team-hasil.txt";a.click();URL.revokeObjectURL(url);});
 const observer=new MutationObserver(setReady);observer.observe(out,{childList:true,characterData:true,subtree:true});renderSaved();
+// Video teks sederhana dibuat di browser dengan Canvas + MediaRecorder.
+const makeVideo=document.querySelector("#make-video");
+makeVideo.addEventListener("click",async()=>{
+  const script=document.querySelector("#video-script").value.trim();
+  const status=document.querySelector("#video-status");
+  if(!script){status.textContent="Tempel naskah terlebih dahulu.";return;}
+  if(!window.MediaRecorder||!document.querySelector("#video-canvas").captureStream){status.textContent="Browser ini belum mendukung perekaman video. Coba Chrome terbaru.";return;}
+  const canvas=document.querySelector("#video-canvas"),ctx=canvas.getContext("2d");
+  const scenes=script.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
+  const stream=canvas.captureStream(24);
+  let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
+  let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam video tidak tersedia: "+e.message;return;}
+  const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  recorder.onerror=()=>{status.textContent="Perekaman gagal. Coba browser Chrome.";makeVideo.disabled=false;};
+  recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-content-team-video.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent="Video selesai dan unduhan dimulai. Format WebM; dapat dikonversi ke MP4 bila diperlukan.";makeVideo.disabled=false;};
+  makeVideo.disabled=true;status.textContent="Membuat video… jangan tutup halaman.";
+  recorder.start();
+  const draw=(text,sceneIndex,progress)=>{
+    const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,"#111a3d");grad.addColorStop(1,"#38256d");ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280);
+    ctx.fillStyle="#7cdeff";ctx.font="bold 25px sans-serif";ctx.fillText("AI CONTENT TEAM",48,85);
+    ctx.fillStyle="#ffffff";ctx.font="bold 46px sans-serif";
+    const words=text.split(/\s+/),lines=[];let line="";
+    for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>610&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);
+    const max=12;const shown=lines.slice(0,max);let y=640-(shown.length*60)/2;
+    shown.forEach((ln,i)=>{ctx.fillText(ln,55,y+i*65);});
+    ctx.fillStyle="#aebdff";ctx.font="24px sans-serif";ctx.fillText("ADEGAN "+(sceneIndex+1)+" / "+scenes.length,50,1190);
+    ctx.fillStyle="#ffffff33";ctx.fillRect(50,1220,620,8);ctx.fillStyle="#7cdeff";ctx.fillRect(50,1220,620*progress,8);
+  };
+  try{for(let i=0;i<scenes.length;i++){const duration=2500;const frames=60;for(let f=0;f<frames;f++){draw(scenes[i],i,f/frames);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){recorder.stop();status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
+});

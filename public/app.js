@@ -70,15 +70,34 @@ makeVideo.addEventListener("click",async()=>{
      status.textContent="Gambar AI adegan "+(i+1)+"/"+scenes.length+" selesai…";
    }catch(e){status.textContent="Gambar AI tidak tersedia (kuota/model/API): "+e.message+". Video tetap dilanjutkan dengan animasi grafis sebagai cadangan.";break;}
  }
- const stream=canvas.captureStream(24);let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam gagal: "+e.message;makeVideo.disabled=false;return;}
- const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-content-team-short.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);status.textContent="Video WebM diunduh. Gambar AI (jika kuota tersedia) dianimasikan dengan gerak kamera dan subtitle. Suara narator belum tertanam di video; putar narator terpisah.";makeVideo.disabled=false;};
+ // Request generated Indonesian narration audio from Gemini TTS, then package raw PCM as WAV.
+ let narrationAudio=null,audioTrack=null,totalSeconds=scenes.length*3;
+ try{
+   const narration=document.querySelector("#voice-script").value.trim()||scenes.map(x=>x.narration).join(" ");
+   status.textContent="Membuat suara narator AI…";
+   const vr=await fetch("/api/voice",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:narration})});
+   const vd=await vr.json();if(!vr.ok)throw Error(vd.error||"TTS tidak tersedia");
+   const bytes=Uint8Array.from(atob(vd.audio),c=>c.charCodeAt(0));
+   // Gemini TTS currently returns signed 16-bit mono PCM at 24 kHz; wrap in a WAV header.
+   const sampleRate=24000,channels=1,bits=16,header=new ArrayBuffer(44),view=new DataView(header);
+   const put=(o,str)=>{for(let j=0;j<str.length;j++)view.setUint8(o+j,str.charCodeAt(j));};
+   put(0,"RIFF");view.setUint32(4,36+bytes.length,true);put(8,"WAVE");put(12,"fmt ");view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*channels*bits/8,true);view.setUint16(32,channels*bits/8,true);view.setUint16(34,bits,true);put(36,"data");view.setUint32(40,bytes.length,true);
+   narrationAudio=new Audio(URL.createObjectURL(new Blob([header,bytes],{type:"audio/wav"})));narrationAudio.preload="auto";
+   await new Promise((resolve,reject)=>{narrationAudio.onloadedmetadata=resolve;narrationAudio.onerror=()=>reject(Error("Audio hasil AI tidak dapat dibaca"));});
+   totalSeconds=Math.max(narrationAudio.duration,scenes.length*2.5);
+   const audioStream=narrationAudio.captureStream?.();audioTrack=audioStream?.getAudioTracks?.()[0]||null;
+   if(!audioTrack)throw Error("Browser tidak mengizinkan track audio direkam. Video akan dibuat tanpa suara AI.");
+   status.textContent="Suara narator siap ("+Math.round(totalSeconds)+" detik). Menggabungkan ke video…";
+ }catch(e){status.textContent="Suara AI gagal dibuat: "+e.message+" Video dibuat tanpa audio. Periksa akses Gemini TTS/kuota.";narrationAudio=null;audioTrack=null;}
+ const stream=canvas.captureStream(24);if(audioTrack)stream.addTrack(audioTrack);let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam gagal: "+e.message;makeVideo.disabled=false;return;}
+ const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-content-team-short.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);status.textContent="Video WebM diunduh. "+(audioTrack?"Narasi AI sudah disatukan dalam track audio.":"Video tanpa audio karena TTS gagal/tidak didukung.")+" Gambar adegan diberi gerak kamera dan subtitle.";makeVideo.disabled=false;};
  const draw=(sc,i,p)=>{
    const W=720,H=1280;const hue=(i*47+205)%360;const zoom=1+0.16*Math.sin(p*Math.PI);const panX=Math.sin(p*Math.PI*2)*50,panY=Math.cos(p*Math.PI*2)*30;
    if(sc.image){ctx.save();ctx.translate(W/2+panX,H/2+panY);ctx.scale(zoom,zoom);const iw=sc.image.width,ih=sc.image.height,scale=Math.max(W/iw,H/ih);ctx.drawImage(sc.image,-iw*scale/2,-ih*scale/2,iw*scale,ih*scale);ctx.restore();ctx.fillStyle="rgba(0,0,0,.12)";ctx.fillRect(0,0,W,H);}
    else{const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,"hsl("+hue+",60%,18%)");g.addColorStop(1,"hsl("+(hue+70)+",70%,7%)");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);for(let k=0;k<45;k++){const x=(k*137+i*31+p*(k%2?55:-70)+W)%W,y=(k*83+p*(k%3?90:-110)+H)%H;ctx.fillStyle="rgba(200,230,255,.45)";ctx.beginPath();ctx.arc(x,y,2+k%3,0,Math.PI*2);ctx.fill();}ctx.save();ctx.translate(W/2+panX,H/2-100+panY);ctx.scale(zoom,zoom);ctx.rotate(p*Math.PI*2*(i%2?1:-1));const kw=(sc.visual+" "+sc.narration).toLowerCase();if(/planet|bumi|mars|jupiter|saturn|bulan|matahari|bintang|orbit|angkasa|galaksi/.test(kw)){ctx.fillStyle="#6274b8";ctx.beginPath();ctx.arc(0,0,210,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#a5c9ff";ctx.lineWidth=35;ctx.beginPath();ctx.ellipse(0,0,290,90,p*1.5,0,Math.PI*2);ctx.stroke();}else{ctx.fillStyle="#9675d6";ctx.beginPath();ctx.arc(0,0,180,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b5edff";ctx.lineWidth=18;ctx.beginPath();ctx.ellipse(0,0,260,95,p*2,0,Math.PI*2);ctx.stroke();}ctx.restore();}
    ctx.fillStyle="#000000c9";ctx.fillRect(26,950,668,230);ctx.fillStyle="#fff";ctx.font="bold 32px sans-serif";const words=sc.subtitle.split(/\\s+/),lines=[];let line="";for(const word of words){const t=line?line+" "+word:word;if(ctx.measureText(t).width>600&&line){lines.push(line);line=word;}else line=t;}if(line)lines.push(line);lines.slice(0,4).forEach((ln,j)=>ctx.fillText(ln,50,1005+j*47));ctx.fillStyle="#71dcff";ctx.font="22px sans-serif";ctx.fillText("ADEGAN "+(i+1)+" / "+scenes.length,50,1215);
  };
- try{recorder.start();status.textContent="Menganimasikan adegan dan merekam video…";for(let i=0;i<scenes.length;i++){for(let f=0;f<72;f++){draw(scenes[i],i,f/72);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){try{recorder.stop();}catch{}status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
+ try{recorder.start();status.textContent="Menganimasikan adegan dan merekam video dengan suara…";if(narrationAudio&&audioTrack){await narrationAudio.play();}const sceneFrames=Math.max(60,Math.ceil(totalSeconds*24/scenes.length));for(let i=0;i<scenes.length;i++){for(let f=0;f<sceneFrames;f++){draw(scenes[i],i,f/sceneFrames);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){try{recorder.stop();}catch{}status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
 });
 // Gambar AI berbayar dinonaktifkan karena kuota Gemini image gratis tidak tersedia. Gunakan gambar galeri tanpa API.
 // Narator Web Speech: pecah teks menjadi potongan pendek untuk menghindari interrupted/limit Android TTS.

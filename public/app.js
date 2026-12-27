@@ -49,38 +49,37 @@ const observer=new MutationObserver(setReady);observer.observe(out,{childList:tr
 let uploadedSceneImages=[];
 const sceneUpload=document.querySelector('#scene-upload');
 sceneUpload?.addEventListener('change',()=>{uploadedSceneImages=[];const files=Array.from(sceneUpload.files||[]).slice(0,4);if(!files.length){document.querySelector('#image-status').textContent='Belum ada gambar dipilih.';return;}let loaded=0;files.forEach(file=>{const reader=new FileReader();reader.onload=()=>{uploadedSceneImages.push(reader.result);loaded++;if(loaded===files.length)document.querySelector('#image-status').textContent='Berhasil memuat '+uploadedSceneImages.length+' gambar lokal. Gambar akan dipakai sebagai latar video.';};reader.onerror=()=>document.querySelector('#image-status').textContent='Gagal membaca gambar. Coba pilih file JPG atau PNG.';reader.readAsDataURL(file);});});
-// Video teks sederhana dibuat di browser dengan Canvas + MediaRecorder.
+// Storyboard parser + procedural animated scenes: motion objects and camera movement, no photo upload required.
 const makeVideo=document.querySelector("#make-video");
 makeVideo.addEventListener("click",async()=>{
-  const script=document.querySelector("#video-script").value.trim();
-  const status=document.querySelector("#video-status");
-  if(!script){status.textContent="Tempel naskah terlebih dahulu.";return;}
-  if(!window.MediaRecorder||!document.querySelector("#video-canvas").captureStream){status.textContent="Browser ini belum mendukung perekaman video. Coba Chrome terbaru.";return;}
-  const canvas=document.querySelector("#video-canvas"),ctx=canvas.getContext("2d");
-  const scenes=script.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
-  const stream=canvas.captureStream(24);
-  let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
-  let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam video tidak tersedia: "+e.message;return;}
-  const sceneImgs=uploadedSceneImages.map(src=>{const im=new Image();im.src=src;return im;});
-  const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  recorder.onerror=()=>{status.textContent="Perekaman gagal. Coba browser Chrome.";makeVideo.disabled=false;};
-  recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-content-team-video.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent="Video selesai dan unduhan dimulai. Format WebM; dapat dikonversi ke MP4 bila diperlukan.";makeVideo.disabled=false;};
-  makeVideo.disabled=true;status.textContent="Membuat video… jangan tutup halaman.";
-  recorder.start();
-  const draw=(text,sceneIndex,progress)=>{
-    if(sceneImgs[sceneIndex]&&sceneImgs[sceneIndex].complete&&sceneImgs[sceneIndex].naturalWidth){const im=sceneImgs[sceneIndex];const scale=Math.max(720/im.width,1280/im.height)*(1+progress*0.08),w=im.width*scale,h=im.height*scale;ctx.drawImage(im,(720-w)/2,(1280-h)/2,w,h);}else{const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,"#111a3d");grad.addColorStop(1,"#38256d");ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280);}
-    if(!(sceneImgs[sceneIndex]&&sceneImgs[sceneIndex].complete&&sceneImgs[sceneIndex].naturalWidth)){ctx.fillStyle="#7cdeff";ctx.font="bold 25px sans-serif";ctx.fillText("AI CONTENT TEAM",48,85);
-    ctx.fillStyle="#000000bb";ctx.fillRect(28,930,664,250);ctx.fillStyle="#ffffff";ctx.font="bold 34px sans-serif";
-    const words=text.split(/\s+/),lines=[];let line="";
-    for(const word of words){const test=line?line+" "+word:word;if(ctx.measureText(test).width>610&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);
-    const max=12;const shown=lines.slice(0,max);let y=990;
-    shown.slice(0,4).forEach((ln,i)=>{ctx.fillText(ln,55,y+i*48);});
-    ctx.fillStyle="#aebdff";ctx.font="24px sans-serif";ctx.fillText("ADEGAN "+(sceneIndex+1)+" / "+scenes.length,50,1190);
-    ctx.fillStyle="#ffffff33";ctx.fillRect(50,1220,620,8);ctx.fillStyle="#7cdeff";ctx.fillRect(50,1220,620*progress,8);}
-  };
-  try{for(let i=0;i<scenes.length;i++){const duration=2500;const frames=60;for(let f=0;f<frames;f++){draw(scenes[i],i,f/frames);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){recorder.stop();status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
+ const script=document.querySelector("#video-script").value.trim(),status=document.querySelector("#video-status"),canvas=document.querySelector("#video-canvas"),ctx=canvas.getContext("2d");
+ if(!script){status.textContent="Jalankan tim AI dulu agar storyboard adegan tersedia.";return;}
+ if(!window.MediaRecorder||!canvas.captureStream){status.textContent="Perekaman tidak didukung. Coba Chrome Android terbaru.";return;}
+ // Read structured storyboard lines and extract narration, visual, motion, subtitle.
+ const raw=script.split(/\n(?=\s*(?:ADEGAN|SCENE)\s*\d)/i).map(x=>x.trim()).filter(Boolean);
+ const scenes=raw.map((s,i)=>{const get=(label)=>{const m=s.match(new RegExp(label+"\\s*[:：]\\s*([^\\n]+)","i"));return m?m[1].trim():"";};return {narration:get("NARASI")||get("VOICE")||s.replace(/(?:VISUAL|GERAK|SUBTITLE)\\s*[:：][^\\n]+/ig,"").replace(/ADEGAN\\s*\\d+[:：]?/i,"").trim(),visual:get("VISUAL")||s,motion:get("GERAK")||"",subtitle:get("SUBTITLE")||get("NARASI")||s};});
+ const stream=canvas.captureStream(24);let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam gagal: "+e.message;return;}
+ const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-content-team-animated-short.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);status.textContent="Video animasi selesai diunduh (WebM). Narator masih belum digabungkan ke file video.";makeVideo.disabled=false;};
+ makeVideo.disabled=true;status.textContent="Menganimasikan storyboard… jangan tutup halaman.";recorder.start();
+ const draw=(sc,i,p)=>{
+   const W=720,H=1280;const hue=(i*47+205)%360;const zoom=1+0.18*Math.sin(p*Math.PI);const panX=Math.sin(p*Math.PI*2)*65;const panY=Math.cos(p*Math.PI*2)*40;
+   const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,"hsl("+hue+",60%,18%)");g.addColorStop(1,"hsl("+(hue+70)+",70%,7%)");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+   // Moving star/particle background
+   for(let k=0;k<45;k++){const x=(k*137+i*31+p*(k%2?55:-70)+W)%W,y=(k*83+p*(k%3?90:-110)+H)%H;ctx.fillStyle="rgba(200,230,255,"+(0.25+(k%4)*0.12)+")";ctx.beginPath();ctx.arc(x,y,2+k%3,0,Math.PI*2);ctx.fill();}
+   ctx.save();ctx.translate(W/2+panX,H/2-100+panY);ctx.scale(zoom,zoom);ctx.rotate(p*Math.PI*2*(i%2?1:-1));
+   // Procedural symbolic scene objects with depth and rotation
+   const keywords=(sc.visual+" "+sc.narration).toLowerCase();let type=keywords.match(/planet|bumi|mars|jupiter|saturn|bulan|matahari|bintang|orbit|angkasa|galaksi/)? "space":keywords.match(/laut|air|ikan|samudra|kapal|ombak/)? "ocean":keywords.match(/jantung|darah|tubuh|sel|otak|manusia/)? "bio":keywords.match(/mobil|kendaraan|roket|pesawat|mesin/)? "vehicle":"generic";
+   if(type==="space"){ctx.fillStyle="#6274b8";ctx.beginPath();ctx.arc(0,0,210,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#a5c9ff";ctx.lineWidth=35;ctx.beginPath();ctx.ellipse(0,0,290,90,p*1.5,0,Math.PI*2);ctx.stroke();ctx.fillStyle="#c5d8ff";ctx.beginPath();ctx.arc(-65,-70,70,0,Math.PI*2);ctx.fill();}
+   else if(type==="ocean"){ctx.fillStyle="#1769a5";ctx.beginPath();ctx.ellipse(0,0,260,180,0,0,Math.PI*2);ctx.fill();for(let z=0;z<7;z++){ctx.strokeStyle="rgba(110,220,255,.65)";ctx.lineWidth=8;ctx.beginPath();ctx.ellipse(0,20+z*35,210-z*14,70-z*8,Math.sin(p*5+z),0,Math.PI*2);ctx.stroke();}}
+   else if(type==="bio"){ctx.fillStyle="#d44e74";ctx.beginPath();ctx.arc(0,0,180,0,Math.PI*2);ctx.fill();for(let z=0;z<12;z++){ctx.fillStyle="#ffb4c7";ctx.beginPath();ctx.arc(Math.cos(z)*120,Math.sin(z)*120,24,0,Math.PI*2);ctx.fill();}}
+   else if(type==="vehicle"){ctx.fillStyle="#8bbcff";ctx.beginPath();ctx.moveTo(-220,0);ctx.lineTo(160,-80);ctx.lineTo(240,0);ctx.lineTo(160,80);ctx.closePath();ctx.fill();ctx.fillStyle="#ffffff";ctx.fillRect(-80,-25,100,50);}
+   else{ctx.fillStyle="#9675d6";ctx.beginPath();ctx.arc(0,0,180,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b5edff";ctx.lineWidth=18;ctx.beginPath();ctx.ellipse(0,0,260,95,p*2,0,Math.PI*2);ctx.stroke();for(let q=0;q<5;q++){ctx.fillStyle="#e2f4ff";ctx.beginPath();ctx.arc(Math.cos(p*6+q)*235,Math.sin(p*6+q)*85,18,0,Math.PI*2);ctx.fill();}}
+   ctx.restore();
+   // bottom subtitle strip
+   ctx.fillStyle="#000000c9";ctx.fillRect(26,950,668,230);ctx.fillStyle="#fff";ctx.font="bold 32px sans-serif";const words=sc.subtitle.split(/\\s+/),lines=[];let line="";for(const word of words){const t=line?line+" "+word:word;if(ctx.measureText(t).width>600&&line){lines.push(line);line=word;}else line=t;}if(line)lines.push(line);lines.slice(0,4).forEach((ln,j)=>ctx.fillText(ln,50,1005+j*47));ctx.fillStyle="#71dcff";ctx.font="22px sans-serif";ctx.fillText("ADEGAN "+(i+1)+" / "+scenes.length,50,1215);
+ };
+ try{for(let i=0;i<scenes.length;i++){for(let f=0;f<72;f++){draw(scenes[i],i,f/72);await new Promise(r=>setTimeout(r,1000/24));}}recorder.stop();}catch(e){recorder.stop();status.textContent="Gagal membuat video: "+e.message;makeVideo.disabled=false;}
 });
-
 // Gambar AI berbayar dinonaktifkan karena kuota Gemini image gratis tidak tersedia. Gunakan gambar galeri tanpa API.
 // Narator Web Speech: pecah teks menjadi potongan pendek untuk menghindari interrupted/limit Android TTS.
 const makeVoice=document.querySelector("#make-voice"),stopVoice=document.querySelector("#stop-voice"),voiceScript=document.querySelector("#voice-script"),voiceStatus=document.querySelector("#voice-status");

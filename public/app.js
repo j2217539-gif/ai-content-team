@@ -27,6 +27,7 @@ teamButton.addEventListener("click",async()=>{
       context=brief+"\n\nHasil kerja tim sebelumnya:\n"+results.join("\n\n");
     }
     out.textContent="AI CONTENT TEAM — HASIL KERJA 6 KARYAWAN\n\n"+results.join("\n\n---\n\n");
+    document.querySelector("#video-script").value=results.slice(3,5).join("\n\n");
     copy.disabled=false;
   }catch(e){
     out.textContent="Tim berhenti karena: "+e.message+"\n\nHasil yang sudah selesai:\n"+results.join("\n\n");
@@ -57,13 +58,14 @@ makeVideo.addEventListener("click",async()=>{
   const stream=canvas.captureStream(24);
   let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
   let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam video tidak tersedia: "+e.message;return;}
+  const sceneImgs=generatedSceneImages.map(src=>{const im=new Image();im.src=src;return im;});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   recorder.onerror=()=>{status.textContent="Perekaman gagal. Coba browser Chrome.";makeVideo.disabled=false;};
   recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-content-team-video.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent="Video selesai dan unduhan dimulai. Format WebM; dapat dikonversi ke MP4 bila diperlukan.";makeVideo.disabled=false;};
   makeVideo.disabled=true;status.textContent="Membuat video… jangan tutup halaman.";
   recorder.start();
   const draw=(text,sceneIndex,progress)=>{
-    const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,"#111a3d");grad.addColorStop(1,"#38256d");ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280);
+    if(sceneImgs[sceneIndex]&&sceneImgs[sceneIndex].complete&&sceneImgs[sceneIndex].naturalWidth){const im=sceneImgs[sceneIndex];const scale=Math.max(720/im.width,1280/im.height),w=im.width*scale,h=im.height*scale;ctx.drawImage(im,(720-w)/2,(1280-h)/2,w,h);ctx.fillStyle="#00000066";ctx.fillRect(0,0,720,1280);}else{const grad=ctx.createLinearGradient(0,0,720,1280);grad.addColorStop(0,"#111a3d");grad.addColorStop(1,"#38256d");ctx.fillStyle=grad;ctx.fillRect(0,0,720,1280);}
     ctx.fillStyle="#7cdeff";ctx.font="bold 25px sans-serif";ctx.fillText("AI CONTENT TEAM",48,85);
     ctx.fillStyle="#ffffff";ctx.font="bold 46px sans-serif";
     const words=text.split(/\s+/),lines=[];let line="";

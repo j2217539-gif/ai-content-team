@@ -10,32 +10,33 @@ teamButton.addEventListener("click",async()=>{
     ["Manajer AI","Susun strategi dan brief tugas untuk tim."],
     ["Peneliti Tren","Usulkan angle, hook dan format menarik. Jangan mengklaim tren real-time yang tidak diverifikasi."],
     ["Peneliti Produk","Analisis relevansi topik/produk, nilai bagi penonton dan fakta yang perlu diverifikasi."],
-    ["Penulis Konten","Buat naskah narasi Shorts 30-50 detik yang akurat dan enak dibacakan. Tulis NARASI FINAL saja dalam 6-8 kalimat bernomor, tanpa analisis, judul, caption atau hashtag. Tiap kalimat satu beat visual; sinkron dan konkret, bahasa lisan Indonesia."],
-    ["Kreator Konten","Gunakan NARASI FINAL Penulis Konten sebagai sumber wajib. Buat storyboard 6-8 adegan sinkron: setiap adegan tulis NARASI (kutip kalimat persis), VISUAL (objek/lingkungan spesifik yang tampak), GERAK (objek/kamera: putar, maju, mundur, geser, naik, turun), SUBTITLE (kalimat singkat). Jangan mengganti topik, jangan membuat visual abstrak atau teks panjang. Output hanya adegan berurutan untuk video vertikal 9:16."],
-    ["Marketing AI","Susun paket publikasi dan promosi realistis, tanpa janji viral."]
+    ["Penulis Konten","Buat naskah narasi Shorts 30-50 detik yang akurat dan enak dibacakan. Tulis NARASI FINAL saja dalam 6-8 kalimat bernomor. Tiap kalimat satu beat visual; bahasa lisan Indonesia."],
+    ["Kreator Konten","Gunakan NARASI FINAL Penulis Konten sebagai sumber wajib. Buat storyboard 6-8 adegan sinkron: ADEGAN 1, NARASI (kutip kalimat persis), VISUAL (objek/lingkungan konkret), GERAK (aksi objek/kamera), SUBTITLE (kalimat singkat). Jangan abstrak atau teks panjang."],
+    ["Marketing AI","Susun paket publikasi, promosi, audiens dan CTA realistis."]
   ];
   teamButton.disabled=true;btn.disabled=true;copy.disabled=true;
   teamButton.textContent="⏳ Tim sedang bekerja…";
-  let context=brief;const results=[];
+  const results=[];
   try{
     for(let i=0;i<team.length;i++){
-      out.textContent="Tahap "+(i+1)+" dari 6: "+team[i][0]+" sedang bekerja…\n\n"+results.join("\n\n");
-      const response=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:"Anda adalah "+team[i][0]+". "+team[i][1],brief:context+(i?"\n\nHasil tahap sebelumnya:\n"+results[results.length-1]:""),platform,style})});
-      const data=await response.json();
-      if(!response.ok)throw Error(team[i][0]+": "+(data.error||"Permintaan gagal"));
-      results.push("## "+team[i][0]+"\n\n"+(data.text||"Tidak ada hasil."));
-      context=brief+"\n\nHasil kerja tim sebelumnya:\n"+results.join("\n\n");
+      out.textContent="Tahap "+(i+1)+" dari 6: "+team[i][0]+" sedang bekerja…\n\nHasil selesai: "+i+"/6";
+      const previous=i===0?"":results[results.length-1].slice(-9000);
+      const promptBrief="TOPIK ASLI: "+brief+"\n\nHASIL TAHAP SEBELUMNYA (gunakan bila relevan):\n"+previous+"\n\nSekarang kerjakan hanya tugas Anda: "+team[i][1];
+      const response=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:"Anda adalah "+team[i][0]+".",brief:promptBrief,platform,style})});
+      let data={};try{data=await response.json();}catch{}
+      if(!response.ok)throw Error("Tahap "+(i+1)+" ("+team[i][0]+") gagal: "+(data.error||"HTTP "+response.status));
+      if(!data.text?.trim())throw Error("Tahap "+(i+1)+" ("+team[i][0]+") mengembalikan hasil kosong.");
+      results.push("## "+team[i][0]+"\n\n"+data.text.trim());
+      contextDelay();
     }
     out.textContent="AI CONTENT TEAM — HASIL KERJA 6 KARYAWAN\n\n"+results.join("\n\n---\n\n");
-    document.querySelector("#video-script").value=results[4]; document.querySelector("#voice-script").value=results[3];
-    copy.disabled=false;
+    document.querySelector("#video-script").value=results[4];document.querySelector("#voice-script").value=results[3];copy.disabled=false;
   }catch(e){
-    out.textContent="Tim berhenti karena: "+e.message+"\n\nHasil yang sudah selesai:\n"+results.join("\n\n");
+    out.textContent="Tim berhenti: "+e.message+"\n\nTahap yang berhasil diselesaikan: "+results.length+"/6\n\n"+results.join("\n\n---\n\n")+"\n\nJika error menyebut quota/429, tunggu sebentar lalu coba lagi atau periksa kuota Google AI Studio.";
     copy.disabled=results.length===0;
-  }finally{
-    teamButton.disabled=false;btn.disabled=false;teamButton.textContent="🚀 Jalankan seluruh tim AI (6 tahap)";
-  }
+  }finally{teamButton.disabled=false;btn.disabled=false;teamButton.textContent="🚀 Jalankan seluruh tim AI (6 tahap)";}
 });
+function contextDelay(){return new Promise(resolve=>setTimeout(resolve,1800));}
 
 // Penyimpanan proyek di browser perangkat ini (localStorage), tanpa mengirim hasil ke server.
 const saveBtn=document.querySelector("#save"),downloadBtn=document.querySelector("#download"),savedList=document.querySelector("#saved-list");

@@ -58,7 +58,7 @@ makeVideo.addEventListener("click",async()=>{
   const stream=canvas.captureStream(24);
   let mime="video/webm;codecs=vp9";if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
   let recorder;try{recorder=new MediaRecorder(stream,{mimeType:mime});}catch(e){status.textContent="Perekam video tidak tersedia: "+e.message;return;}
-  const sceneImgs=generatedSceneImages.map(src=>{const im=new Image();im.src=src;return im;});
+  const sceneImgs=uploadedSceneImages.map(src=>{const im=new Image();im.src=src;return im;});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   recorder.onerror=()=>{status.textContent="Perekaman gagal. Coba browser Chrome.";makeVideo.disabled=false;};
   recorder.onstop=()=>{const blob=new Blob(chunks,{type:recorder.mimeType});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="ai-content-team-video.webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent="Video selesai dan unduhan dimulai. Format WebM; dapat dikonversi ke MP4 bila diperlukan.";makeVideo.disabled=false;};

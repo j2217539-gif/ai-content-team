@@ -6,7 +6,7 @@ export async function onRequestPost({ request, env }) {
     const {role,brief,platform="YouTube Shorts",style="Menarik dan mudah dipahami"}=body;
     if(!brief||typeof brief!=="string") return json({error:"Topik/brief wajib diisi."},400);
     // Use stable Flash default, but permit an explicit Cloudflare model override.
-    const models=[env.GEMINI_MODEL||"gemini-3.8-flash","gemini-2.5-flash"];
+    const models=["gemini-3.5-flash-lite","gemini-3.8-flash"];
     let lastError="Gemini API belum mengembalikan hasil.";
     for(const model of [...new Set(models)]){
       try{

@@ -22,10 +22,22 @@ teamButton.addEventListener("click",async()=>{
       out.textContent="Tahap "+(i+1)+" dari 6: "+team[i][0]+" sedang bekerja…\n\nHasil selesai: "+i+"/6";
       const previous=i===0?"":results[results.length-1].slice(-9000);
       const promptBrief="TOPIK ASLI: "+brief+"\n\nHASIL TAHAP SEBELUMNYA (gunakan bila relevan):\n"+previous+"\n\nSekarang kerjakan hanya tugas Anda: "+team[i][1];
-      const response=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:"Anda adalah "+team[i][0]+".",brief:promptBrief,platform,style})});
-      let data={};try{data=await response.json();}catch{}
-      if(!response.ok)throw Error("Tahap "+(i+1)+" ("+team[i][0]+") gagal: "+(data.error||"HTTP "+response.status));
-      if(!data.text?.trim())throw Error("Tahap "+(i+1)+" ("+team[i][0]+") mengembalikan hasil kosong.");
+      let data={},lastFailure="";
+      for(let attempt=1;attempt<=3;attempt++){
+        try{
+          const response=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({role:"Anda adalah "+team[i][0]+".",brief:promptBrief,platform,style})});
+          const raw=await response.text();
+          try{data=JSON.parse(raw);}catch{data={error:raw.slice(0,260)||("HTTP "+response.status)};}
+          if(response.ok&&data.text?.trim()){lastFailure="";break;}
+          lastFailure=data.error||("HTTP "+response.status);
+        }catch(err){lastFailure=err.message||"Koneksi terputus";}
+        if(attempt<3){
+          out.textContent="Tahap "+(i+1)+"/6 ("+team[i][0]+") belum berhasil. Mencoba ulang "+(attempt+1)+"/3…\n"+lastFailure;
+          await new Promise(resolve=>setTimeout(resolve,3500*attempt));
+        }
+      }
+      if(lastFailure)throw Error("Tahap "+(i+1)+" ("+team[i][0]+") gagal setelah 3 percobaan: "+lastFailure);
+      
       results.push("## "+team[i][0]+"\n\n"+data.text.trim());
       contextDelay();
     }
